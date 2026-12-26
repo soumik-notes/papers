@@ -29,7 +29,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add --all list.json days
+          git add --all .   # on a quiet day there may be no folder of days at all
           git diff --cached --quiet && exit 0
           git commit --quiet -m "Papers, checked on $(date -u +%F)"
-          git push
+          git push || { echo "::error::GitHub refused to save the list. Check Settings, Actions, Workflow permissions."; exit 1; }
