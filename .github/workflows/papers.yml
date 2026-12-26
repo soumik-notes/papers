@@ -1,0 +1,35 @@
+name: New papers
+
+on:
+  schedule:
+    - cron: "37 5 * * *"   # after midnight in New York, when arXiv renews the feed
+    - cron: "23 9 * * *"   # does something only if the first try was skipped or failed
+  push:
+    branches: [main]
+    paths: [fetch.py, test_fetch.py, .github/workflows/papers.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: papers
+
+jobs:
+  papers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Test
+        run: python3 test_fetch.py
+      - name: Fetch
+        run: python3 fetch.py
+      - name: Save
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all list.json days
+          git diff --cached --quiet && exit 0
+          git commit --quiet -m "Papers, checked on $(date -u +%F)"
+          git push
