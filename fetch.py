@@ -19,7 +19,7 @@ import xml.etree.ElementTree as ET
 
 FIELDS = ["cond-mat.mes-hall", "cond-mat.supr-con", "cond-mat.mtrl-sci", "cond-mat.str-el", "quant-ph"]
 FEED = "https://rss.arxiv.org/rss/" + "+".join(FIELDS)
-KEEP = 21  # days
+KEEP = 120  # days: every day since the archive (folder archive) was made stays, so nobody misses a paper
 HERE = pathlib.Path(__file__).resolve().parent
 ID = re.compile(r"(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?/\d{7})")
 KIND = "{http://arxiv.org/schemas/atom}announce_type"
@@ -114,17 +114,19 @@ def update(folder, feed, now):
     return day, len(papers)
 
 
-def done_today(folder, now):
+def just_done(folder, now, hours=2):
+    """Whether the feed was read a moment ago. The date alone is no guide: arXiv renews the feed at about 05:00 UTC, so a run before that still finds the papers of the day before."""
     try:
-        return json.loads((folder / "list.json").read_text("utf-8"))["checked"][:10] == now.date().isoformat()
+        last = datetime.datetime.strptime(json.loads((folder / "list.json").read_text("utf-8"))["checked"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+        return datetime.timedelta(0) <= now - last < datetime.timedelta(hours=hours)
     except (OSError, ValueError, KeyError):
         return False
 
 
 def main():
     now = datetime.datetime.now(datetime.timezone.utc)
-    if done_today(HERE, now) and not os.environ.get("AGAIN"):
-        return print("Already done today")
+    if just_done(HERE, now) and not os.environ.get("AGAIN"):
+        return print("Read a moment ago")
     day, n = update(HERE, ask(), now)
     print(f"{n} papers announced on {day}" if n else "No new papers today")
 

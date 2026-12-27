@@ -57,18 +57,21 @@ class Test(unittest.TestCase):
         self.assertEqual({p: p.read_bytes() for p in self.dir.rglob("*.json")}, before)
 
     def test_days_without_papers_and_old_days(self):
-        fetch.update(self.dir, feed({"id": "2612.00001"}, date="Tue, 01 Dec 2026 00:00:00 -0500"), at("2026-12-01T05:40:00"))
+        fetch.update(self.dir, feed({"id": "2612.00001"}, date="Thu, 27 Aug 2026 00:00:00 -0400"), at("2026-08-27T05:40:00"))
         fetch.update(self.dir, feed({"id": "2612.00002"}, {"id": "2612.00003"}), at("2026-12-22T05:40:00"))
-        self.assertEqual(self.index()["days"], [{"day": "2026-12-25", "papers": 2}, {"day": "2026-12-01", "papers": 1}])
+        self.assertEqual(self.index()["days"], [{"day": "2026-12-25", "papers": 2}, {"day": "2026-08-27", "papers": 1}])
         fetch.update(self.dir, feed(date="Sat, 26 Dec 2026 00:00:00 -0500"), at("2026-12-26T05:40:00"))
         self.assertEqual((self.index()["checked"], self.index()["days"]), ("2026-12-26T05:40:00Z", [{"day": "2026-12-25", "papers": 2}]))
         self.assertEqual([p.name for p in (self.dir / "days").iterdir()], ["2026-12-25.json"])
 
-    def test_the_second_try_of_a_day_asks_only_if_the_first_failed(self):
-        self.assertFalse(fetch.done_today(self.dir, at("2026-12-25T09:23:00")))
-        fetch.update(self.dir, feed({"id": "2612.00001"}), at("2026-12-25T05:40:00"))
-        self.assertTrue(fetch.done_today(self.dir, at("2026-12-25T09:23:00")))
-        self.assertFalse(fetch.done_today(self.dir, at("2026-12-26T05:40:00")))
+    def test_an_early_run_does_not_cost_a_day(self):
+        """arXiv renews the feed at about 05:00 UTC. A run at 03:00 finds the papers of the day before; the one at 05:37 has to ask again."""
+        self.assertFalse(fetch.just_done(self.dir, at("2026-12-25T09:23:00")))
+        fetch.update(self.dir, feed({"id": "2612.00001"}, date="Thu, 24 Dec 2026 00:00:00 -0500"), at("2026-12-25T03:00:00"))
+        self.assertTrue(fetch.just_done(self.dir, at("2026-12-25T03:20:00")))
+        self.assertFalse(fetch.just_done(self.dir, at("2026-12-25T05:37:00")))
+        fetch.update(self.dir, feed({"id": "2612.00002"}), at("2026-12-25T05:37:00"))
+        self.assertEqual([d["day"] for d in self.index()["days"]], ["2026-12-25", "2026-12-24"])
 
 
 if __name__ == "__main__":
